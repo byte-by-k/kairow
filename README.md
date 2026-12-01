@@ -2,6 +2,25 @@
 
 Kairow is a Java 17 polling SDK for PostgreSQL and MySQL. In Spring Boot 3, annotate a handler to claim rows in batches, process different aggregates concurrently, renew job leases, and publish Micrometer metrics. The host supplies the JDBC driver and database migrations.
 
+## Why not just use Spring scheduling?
+
+I wanted to separate periodic scheduling from the actual lifecycle of durable database work. In a replicated service, each worker needs a safe way to claim work, recover expired claims and retry a failed job without inventing a new polling framework in every application.
+
+I use Spring's `@Scheduled` for simple periodic tasks. The distinction is that scheduling a method is not the same as coordinating the lifecycle of durable database jobs across application instances.
+
+| Existing approach | Where it fits | Why Kairow is different |
+| --- | --- | --- |
+| [Spring @Scheduled](https://docs.spring.io/spring-framework/reference/integration/scheduling.html) | Periodic method execution | Kairow adds atomic row claiming, durable job state, retries and leases rather than leaving these concerns to each application. |
+| [ShedLock](https://github.com/lukas-krecan/ShedLock) | Prevent overlapping scheduled executions across nodes | Kairow also supports concurrent row-level work and modulo partitioning; a single leader is only one option. |
+| [Quartz](https://www.quartz-scheduler.org/) | Persistent, clustered jobs and flexible triggers | Kairow focuses on processing existing database-backed work and outbox records rather than general-purpose calendar scheduling. |
+| [JobRunr](https://www.jobrunr.io/) | Durable background jobs and retries | JobRunr is a strong alternative; Kairow focuses on JDBC polling, explicit row claims and configurable coordination strategies. |
+| [Spring Batch](https://spring.io/projects/spring-batch) | Structured bulk processing and restartable batch jobs | Kairow targets continuous queue and outbox processing rather than a full batch-job framework. |
+| [Debezium](https://debezium.io/) | Log-based change data capture and outbox delivery | Kairow is an option when polling is appropriate or CDC infrastructure is unavailable; CDC may be preferable at high volume. |
+
+**When I'd use it:** database-backed job processing, ordered outbox workflows and multi-replica Spring services. For a simple nightly task, I'd stick with Spring scheduling. Kairow requires database schema setup and idempotent handlers; lease expiry can cause redelivery, so it does not promise exactly-once side effects.
+
+---
+
 ## Choose a usage example
 
 | Use case | Example |
